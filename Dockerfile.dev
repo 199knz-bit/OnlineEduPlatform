@@ -1,8 +1,9 @@
 FROM mcr.microsoft.com/dotnet/sdk:9.0 AS development
 
+ENV ASPNETCORE_ENVIRONMENT=Development
+
 WORKDIR /app
 
-(използвайте кеша на слоевете)
 COPY *.csproj ./
 RUN dotnet restore
 

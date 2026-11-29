@@ -1,11 +1,20 @@
-﻿using OnlineEduPlatform.Models;
+﻿using Microsoft.AspNetCore.Identity;
+using OnlineEduPlatform.Models;
 using System.Runtime.CompilerServices;
+using OnlineEduPlatform.Authorization;
+using Microsoft.Extensions.Configuration.UserSecrets;
+using System.Runtime.InteropServices;
 
 namespace OnlineEduPlatform.Data
 {
     public class DbSeeder
     {
-        public static void Seed(AppDbContext db)
+        public static async Task SeedAsync(AppDbContext db, UserManager<IdentityUser> userManager)
+        {
+            SeedDomainData(db);
+            await SeedIdentityUserAsync(db, userManager);
+        }
+        public static void SeedDomainData(AppDbContext db)
         {
             if (db.Teachers.Any())
                 return;
@@ -26,7 +35,7 @@ namespace OnlineEduPlatform.Data
             var student3 = new Student { Name = "Димитър Петров", Email = "pmitko@example.com" };
             var student4 = new Student { Name = "Петър Петков", Email = "ppetar@example.com" };
             var student5 = new Student { Name = "Боян Василев", Email = "vboian@example.com" };
-            db.Students.AddRange(student1, student2);
+            db.Students.AddRange(student1, student2, student3, student4, student5);
             db.SaveChanges();
 
             course1.Students.Add(student1);
@@ -35,6 +44,51 @@ namespace OnlineEduPlatform.Data
             course2.Students.Add(student3);
             course2.Students.Add(student5);
             db.SaveChanges();
+        }
+
+        private static async Task SeedIdentityUserAsync(AppDbContext db, UserManager<IdentityUser> userManager)
+        {
+            foreach (var teacher in db.Teachers.Where(t => t.UserId == null).ToList())
+            {
+                await CreateUserForPersonAsync(
+                    db, userManager, teacher.Email, Roles.Teacher, "Teacher123!",
+                    userId => teacher.UserId = userId);
+            }
+            foreach (var student in db.Students.Where(s => s.UserId == null).ToList())
+            {
+                await CreateUserForPersonAsync(
+                    db, userManager, student.Email, Roles.Student, "Student123!",
+                    userId => student.UserId = userId);
+            }
+        }
+
+        private static async Task CreateUserForPersonAsync(
+            AppDbContext db,
+            UserManager<IdentityUser> userManager,
+            string email,
+            string role,
+            string password,
+            Action<string> assignUserId)
+        {
+            var existing = await userManager.FindByEmailAsync(email);
+            if (existing != null)
+            {
+                assignUserId(existing.Id);
+                await db.SaveChangesAsync();
+                return;
+            }
+
+            var user = new IdentityUser { UserName = email, Email = email, EmailConfirmed = true };
+            var result = await userManager.CreateAsync(user, password);
+            if (!result.Succeeded)
+            {
+                throw new Exception($"FAILED TO CREATE USER {email}: " + string.Join(", ", result.Errors.Select(e=> e.Description)));
+            }
+
+            await userManager.AddToRoleAsync(user, role);
+
+            assignUserId(user.Id);
+            await db.SaveChangesAsync();
         }
     }
 }

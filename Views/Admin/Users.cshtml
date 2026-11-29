@@ -1,0 +1,45 @@
+﻿@model IEnumerable<Microsoft.AspNetCore.Identity.IdentityUser>
+@inject UserManager<IdentityUser> UserManager
+@using OnlineEduPlatform.Authorization
+
+<h1>Потребители</h1>
+
+<table class="table">
+    <thead>
+        <tr>
+            <th>Email</th>
+            <th>Роля</th>
+            <th>Статус</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var user in Model)
+        {
+            var roles = await UserManager.GetRolesAsync(user);
+            var isLocked = user.LockoutEnd > DateTimeOffset.UtcNow;
+
+            <tr>
+                <td>@user.Email</td>
+                <td>@string.Join(", ", roles)</td>
+                <td>@(isLocked ? "Деактивиран" : "Активен")</td>
+                <td>
+                    <form asp-action="ToggleActive" asp-route-userId="@user.Id" method="post" class="d-inline">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-sm @(isLocked ? "btn-success" : "btn-warning")">
+                            @(isLocked ? "Активирай" : "Деактивирай")
+                        </button>
+                    </form>
+                </td>
+                <td>
+                    <form asp-action="DeleteUser" asp-route-userId="@user.Id" method="post"
+                          onsubmit="return confirm('Сигурни ли сте, че искате да изтриете този потребител?');"
+                          class="d-inline">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-danger">Изтрий профил</button>
+                    </form>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>

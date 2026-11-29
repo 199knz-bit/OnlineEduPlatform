@@ -1,10 +1,14 @@
 ﻿@model IEnumerable<OnlineEduPlatform.Models.Course>
 
 <h1>Всички курсове</h1>
+@if (User.IsInRole(Roles.Teacher))
+{
 
-<p>
-    <a asp-action="Create" class="btn btn-primary">Създай нов курс</a>
-</p>
+    <p>
+        <a asp-action="Create" class="btn btn-primary">Създай нов курс</a>
+    </p>
+
+}   
 
 <table class="table">
     <thead>
@@ -22,12 +26,15 @@
                 <td>@course.Teacher?.Name</td>
                 <td>@course.Students.Count</td>
                 <td class="delete-cell">
-                    <form asp-action="Delete" asp-route-id="@course.Id" method="post"
+                    @if (User.IsInRole(Roles.Admin))
+                    {
+                        <form asp-action="DeleteCourse" asp-route-id="@course.Id" method="post"
                           onsubmit="return confirm('Сигурни ли сте, че искате да изтриете този курс?');"
                           onclick="event.stopPropagation();">
                         @Html.AntiForgeryToken()
                         <button type="submit" class="btn btn-sm btn-danger delete-btn">Изтрий</button>
                     </form>
+                    }
                 </td>
             </tr>
         }

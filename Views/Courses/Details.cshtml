@@ -1,22 +1,22 @@
-﻿@model OnlineEduPlatform.Models.Course
+﻿@model OnlineEduPlatform.Models.ViewModels.CourseDetailsViewModel
 
-<h2>@Model.Name</h2>
+<h2>@Model.Course.Name</h2>
 
 <dl class="row">
     <dt class="col-sm-3">Учител</dt>
-    <dd class="col-sm-9">@Model.Teacher?.Name</dd>
+    <dd class="col-sm-9">@Model.Course.Teacher?.Name</dd>
 
     <dt class="col-sm-3">Имейл на учителя</dt>
-    <dd class="col-sm-9">@Model.Teacher?.Email</dd>
+    <dd class="col-sm-9">@Model.Course.Teacher?.Email</dd>
 
 </dl>
 
 <h3>Записани студенти</h3>
 
-@if (Model.Students.Any())
+@if (Model.Course.Students.Any())
 {
     <ul>
-        @foreach (var student in Model.Students)
+        @foreach (var student in Model.Course.Students)
         {
             <li>@student.Name (@student.Email)</li>
         }
@@ -26,5 +26,34 @@ else
 {
     <p>Все още няма записани студенти в този курс.</p>
 }
-<a asp-action="Enroll" asp-route-id="@Model.Id" class="btn btn-primary">Запиши студент</a>
+@if (User.IsInRole(Roles.Teacher) && Model.IsOwner)
+{
+    <a asp-action="Enroll" asp-route-id="@Model.Course.Id" class="btn btn-primary">Запиши студент</a>
+}
+
+@if (User.IsInRole(Roles.Student) && !Model.IsEnrolled)
+{
+    <form asp-action="EnrollYourself" asp-route-id="@Model.Course.Id" method ="post">
+        @Html.AntiForgeryToken()
+        <button type = "submit" class="btn btn-primary">Запиши се</button>
+    </form>
+}
+
+@if (User.IsInRole(Roles.Student) && Model.IsEnrolled)
+{
+    <form asp-action="LeaveCourse" asp-route-id="@Model.Course.Id" method="post">
+        @Html.AntiForgeryToken()
+        <button type="submit" class="btn btn-primary">Отпиши се</button>
+    </form>
+}
+
+@if (User.IsInRole(Roles.Teacher) && Model.IsOwner)
+{
+    <form asp-action="DeleteCourse" asp-route-id="@Model.Course.Id" method="post"
+          onsubmit="return confirm('Сигурни ли сте, че искате да изтриете този курс?');"
+          class="d-inline">
+        @Html.AntiForgeryToken()
+        <button type="submit" class="btn btn-danger">Изтрий курса</button>
+    </form>
+}
 <a asp-action="Index" class="btn btn-secondary">Назад към списъка</a>

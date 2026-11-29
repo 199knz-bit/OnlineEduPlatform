@@ -1,17 +1,27 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using OnlineEduPlatform.Authorization;
 using OnlineEduPlatform.Data;
 using OnlineEduPlatform.Models;
+using OnlineEduPlatform.Models.ViewModels;
+using System.Security.Claims;
 
 namespace OnlineEduPlatform.Controllers;
 
 public class CoursesController : Controller
 {
     private readonly AppDbContext _context;
-
-    public CoursesController(AppDbContext context) => _context = context;
+    private readonly ILogger<CoursesController> _logger;
+    public CoursesController(AppDbContext context, ILogger<CoursesController> logger)
+    {
+        _context = context;
+        _logger = logger;
+    }
 
     // GET Courses
+    [Authorize]
     public async Task<IActionResult> Index()
     {
         var courses = await _context.Courses
@@ -22,28 +32,38 @@ public class CoursesController : Controller
     }
 
     // GET Courses/Create
+    [Authorize(Roles = Roles.Teacher)]
     public IActionResult Create()
     {
-        ViewBag.Teachers = _context.Teachers.ToList();
         return View();
     }
 
     // POST Courses/Create
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = Roles.Teacher)]
     public async Task<IActionResult> Create(Course course)
     {
+        var identityUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var teacher = await _context.Teachers
+            .FirstOrDefaultAsync(t => t.UserId == identityUserId);
+
+        if (teacher == null)
+        {
+            return Forbid();
+        }
         if (ModelState.IsValid)
         {
+            course.TeacherId = teacher.Id;
             _context.Courses.Add(course);
             await _context.SaveChangesAsync();
             return RedirectToAction(nameof(Index));
         }
-        ViewBag.Teachers = _context.Teachers.ToList();
         return View(course);
     }
 
     // GET Courses/Enroll
+    [Authorize(Roles = Roles.Teacher)]
     public async Task<IActionResult> Enroll(int id)
     {
         var course = await _context.Courses
@@ -51,16 +71,20 @@ public class CoursesController : Controller
             .FirstOrDefaultAsync(c => c.Id == id);
         if (course == null) return NotFound();
 
+        var teacher = await GetCurrentTeacherAsync();
+        if (teacher == null || course.TeacherId != teacher.Id) return Forbid();
+
         var enrolledStudents = course.Students.Select(s => s.Id).ToList();
 
         ViewBag.Students = _context.Students
-            .Where(s=> !enrolledStudents.Contains(s.Id))
+            .Where(s => !enrolledStudents.Contains(s.Id))
             .ToList();
         ViewBag.Course = course;
         return View();
     }
 
     // POST Courses/Enroll
+    [Authorize(Roles = Roles.Teacher)]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Enroll(int id, int studentId)
@@ -68,6 +92,13 @@ public class CoursesController : Controller
         var course = await _context.Courses
             .Include(c => c.Students)
             .FirstOrDefaultAsync(c => c.Id == id);
+
+        var teacher = await GetCurrentTeacherAsync();
+        if (teacher == null || course.TeacherId != teacher.Id)
+        {
+            return Forbid();
+        }
+
         var student = await _context.Students.FindAsync(studentId);
 
         if (course == null || student == null) return NotFound();
@@ -78,10 +109,68 @@ public class CoursesController : Controller
             await _context.SaveChangesAsync();
         }
 
-        return RedirectToAction(nameof(Details), new { id=id});
+        return RedirectToAction(nameof(Details), new { id = id });
+    }
+    // POST Courses/EnrollYourself
+    [Authorize(Roles = Roles.Student)]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> EnrollYourself(int id)
+    {
+        var course = await _context.Courses
+            .Include(c => c.Students)
+            .FirstOrDefaultAsync(c => c.Id == id);
+
+        var identityUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var student = await _context.Students
+            .FirstOrDefaultAsync(s => s.UserId == identityUserId);
+
+        if (course == null) return NotFound();
+        if (student == null) return Forbid();
+
+        if (course.Students.Any(s => s.Id == student.Id))
+        {
+
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        course.Students.Add(student);
+        await _context.SaveChangesAsync();
+
+
+        return RedirectToAction(nameof(Index), new { id });
+    }
+
+    [Authorize(Roles = Roles.Student)]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> LeaveCourse(int id)
+    {
+        var course = await _context.Courses
+            .Include(c => c.Students)
+            .FirstOrDefaultAsync(c => c.Id == id);
+
+        var identityUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var student = await _context.Students
+            .FirstOrDefaultAsync(s => s.UserId == identityUserId);
+
+        if (course == null) return NotFound();
+        if (student == null) return Forbid();
+
+        if (!course.Students.Any(s => s.Id == student.Id))
+        {
+
+            return RedirectToAction(nameof(Index), new { id });
+        }
+
+        course.Students.Remove(student);
+        await _context.SaveChangesAsync();
+
+        return RedirectToAction(nameof(Index), new { id });
     }
 
     // GET Courses/Details
+    [Authorize]
     public async Task<IActionResult> Details(int id)
     {
         var course = await _context.Courses
@@ -91,22 +180,46 @@ public class CoursesController : Controller
 
         if (course == null) return NotFound();
 
-        return View(course);
+        var identityUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var student = await _context.Students
+            .FirstOrDefaultAsync(s => s.UserId == identityUserId);
+        var teacher = await _context.Teachers
+            .FirstOrDefaultAsync(t => t.UserId == identityUserId);
+
+        return View(new CourseDetailsViewModel
+        {
+            Course = course,
+            IsEnrolled = student != null && course.Students.Any(s => s.Id == student.Id),
+            IsOwner = teacher != null && course.TeacherId == teacher.Id
+        });
     }
 
     //POST Delete
+    [Authorize(Roles = $"{Roles.Admin}, {Roles.Teacher}")]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Delete(int id)
+    public async Task<IActionResult> DeleteCourse(int id)
     {
         var course = await _context.Courses
             .FirstOrDefaultAsync(c => c.Id == id);
 
         if (course == null) return NotFound();
 
+        if (!User.IsInRole(Roles.Admin))
+        {
+            var teacher = await GetCurrentTeacherAsync();
+            if (teacher == null || course.TeacherId != teacher.Id) return Forbid();
+        }
+
         _context.Courses.Remove(course);
         await _context.SaveChangesAsync();
-
         return RedirectToAction(nameof(Index));
+    }
+
+    private async Task<Teacher?> GetCurrentTeacherAsync()
+    {
+        var identityUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return await _context.Teachers
+            .FirstOrDefaultAsync(t => t.UserId == identityUserId);
     }
 }
