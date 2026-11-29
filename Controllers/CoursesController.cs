@@ -32,33 +32,46 @@ public class CoursesController : Controller
     }
 
     // GET Courses/Create
-    [Authorize(Roles = Roles.Teacher)]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Teacher}")]
     public IActionResult Create()
     {
+        if (User.IsInRole(Roles.Admin))
+        {
+            ViewBag.Teachers = _context.Teachers.ToList();
+        }
         return View();
     }
 
     // POST Courses/Create
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [Authorize(Roles = Roles.Teacher)]
-    public async Task<IActionResult> Create(Course course)
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Teacher}")]
+    public async Task<IActionResult> Create(Course course, int? selectedTeacherId)
     {
-        var identityUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        var teacher = await _context.Teachers
-            .FirstOrDefaultAsync(t => t.UserId == identityUserId);
-
-        if (teacher == null)
+        if (User.IsInRole(Roles.Teacher))
         {
-            return Forbid();
+            var identityUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var teacher = await _context.Teachers.FirstOrDefaultAsync(t => t.UserId == identityUserId);
+            if (teacher == null) return Forbid();
+            course.TeacherId = teacher.Id;
+        }
+        else if (User.IsInRole(Roles.Admin))
+        {
+            if (selectedTeacherId == null)
+            {
+                ModelState.AddModelError("", "Трябва да изберете учител.");
+                ViewBag.Teachers = _context.Teachers.ToList();
+                return View(course);
+            }
+            course.TeacherId = selectedTeacherId.Value;
         }
         if (ModelState.IsValid)
         {
-            course.TeacherId = teacher.Id;
             _context.Courses.Add(course);
             await _context.SaveChangesAsync();
             return RedirectToAction(nameof(Index));
         }
+        ViewBag.Teachers = _context.Teachers.ToList();
         return View(course);
     }
 
