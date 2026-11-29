@@ -31,48 +31,64 @@ public class CoursesController : Controller
         return View(courses);
     }
 
-    // GET Courses/Create
     [Authorize(Roles = $"{Roles.Admin},{Roles.Teacher}")]
     public IActionResult Create()
     {
+        var model = new CreateCourseViewModel();
         if (User.IsInRole(Roles.Admin))
         {
-            ViewBag.Teachers = _context.Teachers.ToList();
+            model.AvailableTeachers = _context.Teachers.ToList();
         }
-        return View();
+
+        return View(model);
     }
+
 
     // POST Courses/Create
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Roles = $"{Roles.Admin},{Roles.Teacher}")]
-    public async Task<IActionResult> Create(Course course, int? selectedTeacherId)
+    public async Task<IActionResult> Create(CreateCourseViewModel model)
     {
         if (User.IsInRole(Roles.Teacher))
         {
             var identityUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             var teacher = await _context.Teachers.FirstOrDefaultAsync(t => t.UserId == identityUserId);
             if (teacher == null) return Forbid();
-            course.TeacherId = teacher.Id;
-        }
-        else if (User.IsInRole(Roles.Admin))
-        {
-            if (selectedTeacherId == null)
+
+            var course = new Course
             {
-                ModelState.AddModelError("", "Трябва да изберете учител.");
-                ViewBag.Teachers = _context.Teachers.ToList();
-                return View(course);
-            }
-            course.TeacherId = selectedTeacherId.Value;
-        }
-        if (ModelState.IsValid)
-        {
+                Name = model.Name,
+                TeacherId = teacher.Id
+            };
+
             _context.Courses.Add(course);
             await _context.SaveChangesAsync();
             return RedirectToAction(nameof(Index));
         }
-        ViewBag.Teachers = _context.Teachers.ToList();
-        return View(course);
+
+        if (User.IsInRole(Roles.Admin))
+        {
+            if (model.SelectedTeacherId == null)
+            {
+                ModelState.AddModelError(nameof(model.SelectedTeacherId), "Трябва да изберете учител.");
+                model.AvailableTeachers = _context.Teachers.ToList();
+                return View(model);
+            }
+
+            var course = new Course
+            {
+                Name = model.Name,
+                TeacherId = model.SelectedTeacherId.Value
+            };
+
+            _context.Courses.Add(course);
+            await _context.SaveChangesAsync();
+            return RedirectToAction(nameof(Index));
+        }
+
+        model.AvailableTeachers = _context.Teachers.ToList();
+        return View(model);
     }
 
     // GET Courses/Enroll

@@ -1,4 +1,4 @@
-﻿@model OnlineEduPlatform.Models.Course
+﻿@model OnlineEduPlatform.Models.ViewModels.CreateCourseViewModel
 
 <h2>Създай нов курс</h2>
 
@@ -8,17 +8,18 @@
         <input asp-for="Name" class="form-control" required />
         <span asp-validation-for="Name" class="text-danger"></span>
     </div>
-    @if (User.IsInRole(Roles.Admin))
+    @if (User.IsInRole(OnlineEduPlatform.Authorization.Roles.Admin))
     {
         <div class="mb-3">
-            <label class="form-label">Избери учител</label>
-            <select name="selectedTeacherId" class="form-select" required>
+            <label asp-for="SelectedTeacherId" class="form-label">Учител</label>
+            <select asp-for="SelectedTeacherId" class="form-select">
                 <option value="">-- Избери учител --</option>
-                @foreach (var teacher in ViewBag.Teachers as List<Teacher>)
+                @foreach (var teacher in Model.AvailableTeachers)
                 {
                     <option value="@teacher.Id">@teacher.Name</option>
                 }
             </select>
+            <span asp-validation-for="SelectedTeacherId" class="text-danger"></span>
         </div>
     }
     <button type="submit" class="btn btn-primary">Запази</button>
