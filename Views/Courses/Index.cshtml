@@ -1,7 +1,7 @@
 ﻿@model IEnumerable<OnlineEduPlatform.Models.Course>
 
 <h1>Всички курсове</h1>
-@if (User.IsInRole(Roles.Teacher) || User.IsInRole(Roles.Teacher))
+@if (User.IsInRole(Roles.Teacher) || User.IsInRole(Roles.Admin))
 {
 
     <p>

@@ -8,6 +8,19 @@
         <input asp-for="Name" class="form-control" required />
         <span asp-validation-for="Name" class="text-danger"></span>
     </div>
+    @if (User.IsInRole(Roles.Admin))
+    {
+        <div class="mb-3">
+            <label class="form-label">Избери учител</label>
+            <select name="selectedTeacherId" class="form-select" required>
+                <option value="">-- Избери учител --</option>
+                @foreach (var teacher in ViewBag.Teachers as List<Teacher>)
+                {
+                    <option value="@teacher.Id">@teacher.Name</option>
+                }
+            </select>
+        </div>
+    }
     <button type="submit" class="btn btn-primary">Запази</button>
     <a asp-action="Index" class="btn btn-secondary">Отказ</a>
 </form>
