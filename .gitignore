@@ -492,4 +492,7 @@ $RECYCLE.BIN/
 wwwroot/lib/
 
 # Docker data
-data/
+data/keys
+**/LearningPlatform.db
+**/LearningPlatform.db-shm
+**/LearningPlatform.db-wal
