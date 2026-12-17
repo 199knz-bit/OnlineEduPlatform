@@ -17,7 +17,7 @@
 ## Requirements
 За да стартирате проекта, вашата машина трябва да има инсталирана:
   *   [Docker Desktop](https://www.docker.com/products/docker-desktop/)
-
+  *   [Git] - run "winget install --id Git.Git -e --source winget" in Powershell
 ## Launch
 1. **Клонирайте хранилището:**
    ```bash
